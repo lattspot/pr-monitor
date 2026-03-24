@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PR Monitor — 브랜드 미디어 모니터링</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy: #0F2044;
+    --blue: #2563EB;
+    --blue-light: #EFF6FF;
+    --blue-mid: #BFDBFE;
+    --green: #059669;
+    --green-light: #ECFDF5;
+    --red: #DC2626;
+    --red-light: #FEF2F2;
+    --amber: #D97706;
+    --amber-light: #FFFBEB;
+    --gray-50: #F8FAFC;
+    --gray-100: #F1F5F9;
+    --gray-200: #E2E8F0;
+    --gray-400: #94A3B8;
+    --gray-600: #475569;
+    --gray-800: #1E293B;
+    --white: #FFFFFF;
+    --border: rgba(15,32,68,0.1);
+    --shadow-sm: 0 1px 3px rgba(15,32,68,0.08), 0 1px 2px rgba(15,32,68,0.04);
+    --shadow-md: 0 4px 16px rgba(15,32,68,0.08), 0 2px 6px rgba(15,32,68,0.04);
+  }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-800);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── 헤더 ── */
+  .header {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .logo {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--navy);
+    letter-spacing: 0.08em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .last-search { font-size: 12px; color: var(--gray-400); }
+  .btn {
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--white);
+    color: var(--gray-600);
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--gray-50); }
+  .btn-primary {
+    background: var(--blue);
+    color: var(--white);
+    border-color: var(--blue);
+  }
+  .btn-primary:hover { background: #1D4ED8; }
+  .btn-primary.loading { opacity: 0.7; pointer-events: none; }
+
+  /* ── 레이아웃 ── */
+  .layout { display: flex; min-height: calc(100vh - 56px); }
+
+  /* ── 사이드바 ── */
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--white);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .sidebar-section h4 {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gray-400);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.75rem;
+  }
+  .keyword-tag {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--blue-light);
+    border: 1px solid var(--blue-mid);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--navy);
+  }
+  .keyword-tag .tag-actions { display: flex; gap: 6px; }
+  .tag-btn {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .tag-btn.minus { background: rgba(37,99,235,0.12); color: var(--blue); }
+  .tag-btn.remove { background: rgba(220,38,38,0.08); color: var(--red); }
+  .tag-btn:hover { transform: scale(1.1); }
+  .keyword-input-row { display: flex; gap: 6px; margin-top: 4px; }
+  .keyword-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--gray-800);
+    background: var(--gray-50);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .keyword-input:focus { border-color: var(--blue); background: var(--white); }
+  .keyword-input::placeholder { color: var(--gray-400); }
+  .add-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: var(--blue);
+    color: var(--white);
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .add-btn:hover { background: #1D4ED8; }
+
+  .date-group { display: flex; flex-direction: column; gap: 8px; }
+  .date-label { font-size: 11px; color: var(--gray-400); margin-bottom: 2px; font-weight: 500; }
+  .date-input {
+    padding: 8px 12px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--gray-800);
+    background: var(--gray-50);
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  .date-input:focus { border-color: var(--blue); }
+
+  .legend-list { display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gray-600); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── 메인 ── */
+  .main { flex: 1; padding: 1.5rem; overflow-y: auto; }
+
+  /* KPI 카드 */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .kpi-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.total::before { background: var(--blue); }
+  .kpi-card.positive::before { background: var(--green); }
+  .kpi-card.negative::before { background: var(--red); }
+  .kpi-card.score::before { background: var(--amber); }
+  .kpi-label { font-size: 11px; font-weight: 700; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+  .kpi-value { font-size: 32px; font-weight: 700; color: var(--navy); line-height: 1; margin-bottom: 6px; }
+  .kpi-value.loading-val { color: var(--gray-200); }
+  .kpi-sub { font-size: 11px; color: var(--gray-400); }
+  .kpi-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-blue { background: var(--blue-light); color: var(--blue); }
+  .badge-green { background: var(--green-light); color: var(--green); }
+  .badge-red { background: var(--red-light); color: var(--red); }
+  .badge-amber { background: var(--amber-light); color: var(--amber); }
+
+  /* 탭 */
+  .tab-bar {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 12px 12px 0 0;
+    padding: 0 1rem;
+    display: flex;
+    gap: 0;
+    box-shadow: var(--shadow-sm);
+  }
+  .tab {
+    padding: 14px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-400);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px;
+    user-select: none;
+  }
+  .tab:hover { color: var(--gray-800); }
+  .tab.active { color: var(--navy); border-bottom-color: var(--blue); font-weight: 700; }
+  .tab-icon { font-size: 14px; }
+
+  /* 탭 패널 */
+  .tab-panel {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    min-height: 380px;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel { display: none; padding: 1.5rem; }
+  .panel.active { display: block; }
+
+  /* 빈 상태 */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 300px;
+    gap: 12px;
+  }
+  .empty-icon { font-size: 48px; opacity: 0.3; }
+  .empty-title { font-size: 16px; font-weight: 600; color: var(--gray-600); }
+  .empty-sub { font-size: 13px; color: var(--gray-400); text-align: center; line-height: 1.6; }
+
+  /* 기사 목록 */
+  .article-list { display: flex; flex-direction: column; gap: 12px; }
+  .article-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+  .article-card:hover { border-color: var(--blue-mid); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+  .article-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 6px; }
+  .article-title { font-size: 14px; font-weight: 600; color: var(--navy); line-height: 1.4; }
+  .sentiment-badge { flex-shrink: 0; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .sent-pos { background: var(--green-light); color: var(--green); }
+  .sent-neg { background: var(--red-light); color: var(--red); }
+  .sent-neu { background: var(--gray-100); color: var(--gray-600); }
+  .article-meta { font-size: 11px; color: var(--gray-400); display: flex; gap: 12px; }
+  .article-summary { font-size: 12px; color: var(--gray-600); margin-top: 6px; line-height: 1.5; }
+
+  /* 트렌드 차트 */
+  .chart-wrap { position: relative; width: 100%; height: 280px; }
+
+  /* 리포트 */
+  .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .report-block {
+    background: var(--gray-50);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+  }
+  .report-block h5 { font-size: 12px; font-weight: 700; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+  .report-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .report-row:last-child { border-bottom: none; }
+
+  /* 로딩 오버레이 */
+  .loading-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(255,255,255,0.7);
+    backdrop-filter: blur(2px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--blue-mid);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--blue); font-weight: 500; }
+
+  /* 페이드인 */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .fade-in { animation: fadeIn 0.35s ease both; }
+
+  /* 반응형 */
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .sidebar { width: 220px; }
+    .report-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    PR MONITOR
+  </div>
+  <div class="header-right">
+    <span class="last-search" id="lastSearch">마지막 검색: —</span>
+    <button class="btn" onclick="sendReport()">✉ 이메일 리포트</button>
+    <button class="btn btn-primary" id="searchBtn" onclick="runSearch()">▶ 지금 검색</button>
+  </div>
+</header>
+
+<!-- 로딩 -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">기사 수집 중...</div>
+</div>
+
+<!-- 레이아웃 -->
+<div class="layout">
+
+  <!-- 사이드바 -->
+  <aside class="sidebar">
+
+    <div class="sidebar-section">
+      <h4>모니터링 키워드</h4>
+      <div id="keywordList"></div>
+      <div class="keyword-input-row">
+        <input class="keyword-input" id="kwInput" type="text" placeholder="키워드 추가..." onkeydown="if(event.key==='Enter') addKeyword()">
+        <button class="add-btn" onclick="addKeyword()">+</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h4>기간 설정</h4>
+      <div class="date-group">
+        <div>
+          <div class="date-label">시작일</div>
+          <input class="date-input" type="date" id="startDate">
+        </div>
+        <div>
+          <div class="date-label">종료일</div>
+          <input class="date-input" type="date" id="endDate">
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h4>감성 분석 범례</h4>
+      <div class="legend-list">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>긍정 — 브랜드 우호적 기사</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>부정 — 브랜드 위험 기사</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--gray-400)"></div>중립 — 사실 전달 기사</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- 메인 -->
+  <main class="main">
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+      <div class="kpi-card total">
+        <div class="kpi-label">총 기사</div>
+        <div class="kpi-value" id="kpiTotal">—</div>
+        <div class="kpi-sub">오늘 검색 결과</div>
+      </div>
+      <div class="kpi-card positive">
+        <div class="kpi-label">긍정</div>
+        <div class="kpi-value" id="kpiPos">—</div>
+        <div class="kpi-sub" id="kpiPosPct">브랜드 우호 기사</div>
+      </div>
+      <div class="kpi-card negative">
+        <div class="kpi-label">부정</div>
+        <div class="kpi-value" id="kpiNeg">—</div>
+        <div class="kpi-sub" id="kpiNegPct">브랜드 위험 기사</div>
+      </div>
+      <div class="kpi-card score">
+        <div class="kpi-label">PR 점수</div>
+        <div class="kpi-value" id="kpiScore">—</div>
+        <div class="kpi-sub">100점 만점</div>
+      </div>
+    </div>
+
+    <!-- 탭 -->
+    <div class="tab-bar">
+      <div class="tab active" onclick="switchTab('articles', this)"><span class="tab-icon">📰</span>기사 목록</div>
+      <div class="tab" onclick="switchTab('trend', this)"><span class="tab-icon">📈</span>트렌드 차트</div>
+      <div class="tab" onclick="switchTab('report', this)"><span class="tab-icon">📋</span>일별 리포트</div>
+    </div>
+
+    <div class="tab-panel">
+
+      <!-- 기사 목록 -->
+      <div class="panel active" id="panel-articles">
+        <div class="empty-state" id="emptyArticles">
+          <div class="empty-icon">🔍</div>
+          <div class="empty-title">검색을 시작하세요</div>
+          <div class="empty-sub">키워드를 추가하고 지금 검색 버튼을 누르면<br>AI가 기사를 분석해 드립니다.</div>
+        </div>
+        <div class="article-list fade-in" id="articleList" style="display:none"></div>
+      </div>
+
+      <!-- 트렌드 차트 -->
+      <div class="panel" id="panel-trend">
+        <div class="empty-state" id="emptyTrend">
+          <div class="empty-icon">📈</div>
+          <div class="empty-title">검색 후 트렌드를 확인하세요</div>
+          <div class="empty-sub">검색 결과가 있으면 기간별 기사량과<br>감성 추이를 차트로 보여드립니다.</div>
+        </div>
+        <div id="trendChartWrap" style="display:none">
+          <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- 일별 리포트 -->
+      <div class="panel" id="panel-report">
+        <div class="empty-state" id="emptyReport">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">리포트 준비 중</div>
+          <div class="empty-sub">검색 완료 후 일별 통계 리포트를<br>자동으로 생성합니다.</div>
+        </div>
+        <div id="reportContent" style="display:none"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ── 상태 ───────────────────────────────────────
+let keywords = ['알서포트', 'rsupport'];
+let trendChartInstance = null;
+
+// ── 날짜 초기화 ────────────────────────────────
+(function initDates() {
+  const today = new Date();
+  const weekAgo = new Date(today);
+  weekAgo.setDate(today.getDate() - 7);
+  document.getElementById('endDate').value = today.toISOString().slice(0, 10);
+  document.getElementById('startDate').value = weekAgo.toISOString().slice(0, 10);
+})();
+
+// ── 풍부한 샘플 기사 데이터 (고정) ───────────────
+const SAMPLE_ARTICLES = [
+  {
+    title: '알서포트, 글로벌 원격지원 솔루션 시장 점유율 확대 발표',
+    source: '한국경제',
+    date: '2026.03.24',
+    keyword: '알서포트',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 글로벌 시장 확장 성과를 강조한 보도로 브랜드 신뢰도 및 인지도 상승에 직접적인 긍정 효과가 기대됩니다. 투자자 및 파트너사 관심 유입 가능성이 높습니다.'
+  },
+  {
+    title: 'rsupport 신규 버전 출시…기업 IT 지원 효율 30% 향상',
+    source: 'ZDNet Korea',
+    date: '2026.03.23',
+    keyword: 'rsupport',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 제품 성능 개선 및 수치화된 효율 향상을 명시하여 제품 경쟁력을 부각시킨 긍정적 기사입니다. B2B 고객 전환에 기여할 수 있는 콘텐츠입니다.'
+  },
+  {
+    title: '알서포트-삼성전자 전략적 파트너십 체결 소식',
+    source: '매일경제',
+    date: '2026.03.23',
+    keyword: '알서포트',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 대형 파트너사와의 협력 소식으로 브랜드 공신력 강화 효과가 큽니다. 업계 내 포지셔닝 상승에 기여하는 매우 긍정적인 보도입니다.'
+  },
+  {
+    title: '알서포트 1분기 실적 발표…매출 전년 대비 22% 성장',
+    source: '이데일리',
+    date: '2026.03.22',
+    keyword: '알서포트',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 두 자릿수 매출 성장률은 시장 신뢰 확보에 중요한 지표입니다. 투자자·언론 모두에게 긍정적인 신호로 작용하며 추가 보도 가능성도 높습니다.'
+  },
+  {
+    title: 'rsupport 모바일 원격지원 기능 업데이트 호평',
+    source: 'IT조선',
+    date: '2026.03.22',
+    keyword: 'rsupport',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 사용자 경험 개선을 중심으로 한 긍정적 기사입니다. 모바일 사용자 기반 확대에 기여하며 앱스토어 평점 상승으로 이어질 수 있습니다.'
+  },
+  {
+    title: '알서포트, AI 기반 자동화 기능 탑재 신제품 공개',
+    source: '전자신문',
+    date: '2026.03.21',
+    keyword: '알서포트',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: AI 기술 접목은 현재 시장 트렌드에 부합하는 전략으로, 혁신 기업 이미지 강화에 효과적입니다. 기술 미디어의 추가 관심을 유도할 수 있습니다.'
+  },
+  {
+    title: '재택근무 확산으로 원격지원 솔루션 수요 급증, 알서포트 주목',
+    source: '머니투데이',
+    date: '2026.03.21',
+    keyword: '알서포트',
+    sentiment: { label: '긍정', cls: 'sent-pos' },
+    summary: 'AI 분석: 외부 트렌드와 자사 서비스를 자연스럽게 연결한 보도입니다. 시장 수혜주로서의 브랜드 이미지 형성에 긍정적으로 작용합니다.'
+  },
+  {
+    title: '원격지원 솔루션 시장 경쟁 심화…업체별 차별화 전략은?',
+    source: '연합뉴스',
+    date: '2026.03.20',
+    keyword: 'rsupport',
+    sentiment: { label: '중립', cls: 'sent-neu' },
+    summary: 'AI 분석: 시장 전반을 다룬 중립적 분석 기사입니다. 알서포트가 경쟁사와 함께 언급되었으며, 차별화 전략 부각이 부족하여 브랜드 독자성 강조가 필요합니다.'
+  },
+  {
+    title: '알서포트, 공공기관 원격지원 서비스 계약 체결',
+    source: '디지털타임스',
+    date: '2026.03.20',
+    keyword: '알서포트',
+    sentiment: { label: '중립', cls: 'sent-neu' },
+    summary: 'AI 분석: 사실 전달 중심의 공시성 기사입니다. 직접적 이미지 영향은 제한적이나 공공 부문 신뢰도를 뒷받침하는 근거로 활용 가능합니다.'
+  },
+  {
+    title: '글로벌 원격근무 트렌드, 국내 IT 솔루션 기업 수혜',
+    source: '한국경제',
+    date: '2026.03.19',
+    keyword: 'rsupport',
+    sentiment: { label: '중립', cls: 'sent-neu' },
+    summary: 'AI 분석: 업계 전반을 조망하는 기사로 rsupport가 수혜 기업 중 하나로 언급되었습니다. 업종 내 존재감 확인 차원에서 의미 있는 노출입니다.'
+  },
+  {
+    title: 'IT 보안 전문가 "원격지원 솔루션 보안 점검 필수" 경고',
+    source: '보안뉴스',
+    date: '2026.03.19',
+    keyword: '알서포트',
+    sentiment: { label: '부정', cls: 'sent-neg' },
+    summary: 'AI 분석: 원격지원 솔루션 전반의 보안 취약성을 지적한 기사로 알서포트가 간접 언급되었습니다. 즉각적인 보안 강화 메시지 발신 및 공식 입장 발표를 권장합니다.'
+  },
+  {
+    title: '해킹 위협 증가로 원격 접속 솔루션 보안 우려 제기',
+    source: '전자신문',
+    date: '2026.03.18',
+    keyword: 'rsupport',
+    sentiment: { label: '부정', cls: 'sent-neg' },
+    summary: 'AI 분석: 보안 리스크를 강조한 부정적 기사입니다. rsupport의 보안 인증 현황 및 대응 체계를 적극적으로 홍보하는 역PR 전략이 필요합니다.'
+  },
+];
+
+// ── 키워드 렌더 ────────────────────────────────
+function renderKeywords() {
+  const list = document.getElementById('keywordList');
+  list.innerHTML = keywords.map((kw, i) => `
+    <div class="keyword-tag fade-in">
+      <span>${kw}</span>
+      <div class="tag-actions">
+        <button class="tag-btn minus" title="일시 비활성">−</button>
+        <button class="tag-btn remove" onclick="removeKeyword(${i})" title="삭제">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addKeyword() {
+  const input = document.getElementById('kwInput');
+  const val = input.value.trim();
+  if (!val || keywords.includes(val)) return;
+  keywords.push(val);
+  input.value = '';
+  renderKeywords();
+}
+
+function removeKeyword(i) {
+  keywords.splice(i, 1);
+  renderKeywords();
+}
+
+renderKeywords();
+
+// ── 탭 전환 ────────────────────────────────────
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+// ── 데이터 반환 (고정 샘플) ────────────────────
+function generateMockData() {
+  return SAMPLE_ARTICLES;
+}
+
+// ── 검색 실행 ──────────────────────────────────
+function runSearch() {
+  if (!keywords.length) { alert('키워드를 하나 이상 추가해 주세요.'); return; }
+
+  const overlay = document.getElementById('loadingOverlay');
+  const loadingText = document.getElementById('loadingText');
+  const btn = document.getElementById('searchBtn');
+  const steps = ['기사 수집 중...', 'AI 감성 분석 중...', 'KPI 계산 중...', '리포트 생성 중...'];
+
+  overlay.classList.add('show');
+  btn.classList.add('loading');
+  btn.textContent = '검색 중...';
+
+  let step = 0;
+  const interval = setInterval(() => {
+    if (step < steps.length) loadingText.textContent = steps[step++];
+  }, 500);
+
+  setTimeout(() => {
+    clearInterval(interval);
+    overlay.classList.remove('show');
+    btn.classList.remove('loading');
+    btn.textContent = '▶ 지금 검색';
+
+    const now = new Date();
+    document.getElementById('lastSearch').textContent =
+      '마지막 검색: ' + now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+    const data = generateMockData();
+    const pos = data.filter(d => d.sentiment.label === '긍정').length;
+    const neg = data.filter(d => d.sentiment.label === '부정').length;
+    const neu = data.filter(d => d.sentiment.label === '중립').length;
+    const total = data.length;
+    const score = Math.round(72 + (pos - neg) * 2.5);
+
+    // KPI 업데이트
+    document.getElementById('kpiTotal').textContent = total;
+    document.getElementById('kpiPos').textContent = pos;
+    document.getElementById('kpiNeg').textContent = neg;
+    document.getElementById('kpiScore').textContent = score;
+    document.getElementById('kpiPosPct').textContent = Math.round(pos/total*100) + '% 비율';
+    document.getElementById('kpiNegPct').textContent = Math.round(neg/total*100) + '% 비율';
+
+    renderArticles(data);
+    renderTrend(pos, neg, neu);
+    renderReport(data, pos, neg, neu, score);
+  }, 2200);
+}
+
+// ── 기사 목록 ──────────────────────────────────
+function renderArticles(data) {
+  document.getElementById('emptyArticles').style.display = 'none';
+  const list = document.getElementById('articleList');
+  list.style.display = 'flex';
+  list.innerHTML = data.map(a => `
+    <div class="article-card">
+      <div class="article-top">
+        <div class="article-title">${a.title}</div>
+        <span class="sentiment-badge ${a.sentiment.cls}">${a.sentiment.label}</span>
+      </div>
+      <div class="article-meta">
+        <span>📰 ${a.source}</span>
+        <span>🗓 ${a.date}</span>
+        <span>🔑 ${a.keyword}</span>
+      </div>
+      <div class="article-summary">${a.summary}</div>
+    </div>
+  `).join('');
+}
+
+// ── 트렌드 차트 ────────────────────────────────
+function renderTrend(pos, neg, neu) {
+  document.getElementById('emptyTrend').style.display = 'none';
+  document.getElementById('trendChartWrap').style.display = 'block';
+
+  const labels = [];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    labels.push((d.getMonth()+1) + '/' + d.getDate());
+  }
+
+  const posData = [1, 2, 3, 2, 4, 3, pos];
+  const negData = [1, 0, 1, 1, 0, 1, neg];
+  const neuData = [1, 1, 2, 1, 2, 1, neu];
+
+  if (trendChartInstance) trendChartInstance.destroy();
+  trendChartInstance = new Chart(document.getElementById('trendChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: '긍정', data: posData, backgroundColor: '#059669', borderRadius: 4 },
+        { label: '부정', data: negData, backgroundColor: '#DC2626', borderRadius: 4 },
+        { label: '중립', data: neuData, backgroundColor: '#94A3B8', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { usePointStyle: true, pointStyle: 'circle', font: { size: 12 }, color: '#475569' }
+        }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#94A3B8', font: { size: 11 } } },
+        y: { stacked: true, grid: { color: '#F1F5F9' }, ticks: { color: '#94A3B8', font: { size: 11 }, stepSize: 1 } }
+      }
+    }
+  });
+}
+
+// ── 리포트 ─────────────────────────────────────
+function renderReport(data, pos, neg, neu, score) {
+  document.getElementById('emptyReport').style.display = 'none';
+  const el = document.getElementById('reportContent');
+  el.style.display = 'block';
+
+  const topSources = {};
+  data.forEach(d => { topSources[d.source] = (topSources[d.source] || 0) + 1; });
+  const sortedSources = Object.entries(topSources).sort((a,b) => b[1]-a[1]).slice(0, 5);
+
+  el.innerHTML = `
+    <div class="report-grid">
+      <div class="report-block">
+        <h5>감성 분석 요약</h5>
+        ${[
+          ['긍정 기사', pos + '건', 'var(--green)'],
+          ['부정 기사', neg + '건', 'var(--red)'],
+          ['중립 기사', neu + '건', 'var(--gray-400)'],
+          ['총 기사수', data.length + '건', 'var(--blue)'],
+          ['PR 점수', score + '점', 'var(--amber)'],
+        ].map(([k,v,c]) => `
+          <div class="report-row">
+            <span style="color:var(--gray-600)">${k}</span>
+            <span style="font-weight:700;color:${c}">${v}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="report-block">
+        <h5>매체별 기사 수</h5>
+        ${sortedSources.map(([src, cnt]) => `
+          <div class="report-row">
+            <span style="color:var(--gray-600)">${src}</span>
+            <span style="font-weight:600;color:var(--navy)">${cnt}건</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="report-block" style="grid-column:1/-1">
+        <h5>키워드별 현황</h5>
+        ${keywords.map(kw => {
+          const kwData = data.filter(d => d.keyword === kw);
+          const kwPos = kwData.filter(d => d.sentiment.label === '긍정').length;
+          const kwNeg = kwData.filter(d => d.sentiment.label === '부정').length;
+          return `
+            <div class="report-row">
+              <span style="font-weight:600;color:var(--navy)">${kw}</span>
+              <span style="font-size:12px;color:var(--gray-600)">
+                총 ${kwData.length}건 &nbsp;·&nbsp;
+                <span style="color:var(--green)">긍정 ${kwPos}</span> &nbsp;·&nbsp;
+                <span style="color:var(--red)">부정 ${kwNeg}</span>
+              </span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ── 이메일 리포트 ──────────────────────────────
+function sendReport() {
+  const score = document.getElementById('kpiScore').textContent;
+  if (score === '—') { alert('먼저 검색을 실행해 주세요.'); return; }
+  alert('✅ 이메일 리포트가 발송되었습니다.\n(실제 연동 시 담당자 메일로 자동 전송)');
+}
+
+// ── 페이지 로드 시 예시 데이터 자동 표시 ──────
+(function autoLoad() {
+  const data = generateMockData();
+  const pos = data.filter(d => d.sentiment.label === '긍정').length;
+  const neg = data.filter(d => d.sentiment.label === '부정').length;
+  const neu = data.filter(d => d.sentiment.label === '중립').length;
+  const total = data.length;
+  const score = Math.round(72 + (pos - neg) * 2.5);
+
+  document.getElementById('lastSearch').textContent = '마지막 검색: 예시 데이터';
+  document.getElementById('kpiTotal').textContent = total;
+  document.getElementById('kpiPos').textContent = pos;
+  document.getElementById('kpiNeg').textContent = neg;
+  document.getElementById('kpiScore').textContent = score;
+  document.getElementById('kpiPosPct').textContent = Math.round(pos/total*100) + '% 비율';
+  document.getElementById('kpiNegPct').textContent = Math.round(neg/total*100) + '% 비율';
+
+  renderArticles(data);
+  // 차트는 Chart.js 로드 후 실행
+  window.addEventListener('load', () => {
+    renderTrend(pos, neg, neu);
+    renderReport(data, pos, neg, neu, score);
+  });
+})();
+</script>
+</body>
+</html>
